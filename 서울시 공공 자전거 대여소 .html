@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>서울시 공공자전거 실시간 정보 + 지도</title>
+
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 1.5rem;
+      }
+      #map {
+        width: 100%;
+        height: 500px;
+        margin-top: 1.5rem;
+        border: 1px solid #ccc;
+      }
+
+      #btnLoad {
+        padding: 0.6rem 1rem;
+        font-size: 1rem;
+        margin-top: 1rem;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h2>🚲 서울시 공공자전거 실시간 대여정보</h2>
+
+    <button id="btnLoad" onclick="loadBikeData()">대여소 불러오기</button>
+
+    <div id="map"></div>
+
+    <script src="//dapi.kakao.com/v2/maps/sdk.js?appkey=3e4db55a30ce2746c4f843336dbf3338&libraries=services"></script>
+
+    <script>
+      let map;
+      let markers = [];
+
+      // =======================
+      //   지도 초기화
+      // =======================
+      window.onload = function () {
+        kakao.maps.load(function () {
+          map = new kakao.maps.Map(document.getElementById("map"), {
+            center: new kakao.maps.LatLng(37.4983, 127.0286),
+            level: 5,
+          });
+        });
+      };
+
+      // =======================
+      //  따릉이 API 불러오기
+      // =======================
+      function loadBikeData() {
+        const API_KEY = "545962574168797934366b5859415a";
+
+        // 1000개씩 나눠 가져오기(대여소 2741개)
+        const urls = [
+          `http://openapi.seoul.go.kr:8088/545962574168797934366b5859415a/json/bikeList/1/1000`,
+          `http://openapi.seoul.go.kr:8088/545962574168797934366b5859415a/json/bikeList/1001/2000`,
+          `http://openapi.seoul.go.kr:8088/545962574168797934366b5859415a/json/bikeList/2001/3000`,
+        ];
+
+        Promise.all(urls.map((url) => fetch(url).then((res) => res.json())))
+          .then((results) => {
+            let allList = [];
+
+            results.forEach((data) => {
+              if (data.rentBikeStatus?.row) {
+                allList = allList.concat(data.rentBikeStatus.row);
+              }
+            });
+            // F12 누르고 console에서 debugger후 확인가능하지만 보기 쉽게 console.log로 출력
+            console.log("총 대여소 개수:", allList.length);
+
+            clearMarkers();
+            addBikeMarkers(allList);
+          })
+          .catch((err) => {
+            console.error("불러오기 오류:", err);
+          });
+      }
+
+      // =======================
+      //   마커 전체 제거
+      // =======================
+      function clearMarkers() {
+        markers.forEach((m) => m.setMap(null));
+        markers = [];
+      }
+
+      // =======================
+      //   마커 표시 함수
+      // =======================
+      function addBikeMarkers(list) {
+        list.forEach((item) => {
+          const lat = parseFloat(item.stationLatitude);
+          const lng = parseFloat(item.stationLongitude);
+
+          const position = new kakao.maps.LatLng(lat, lng);
+
+          const marker = new kakao.maps.Marker({
+            map: map,
+            position: position,
+          });
+
+          const info = `
+            <div style="padding:5px;font-size:0.9rem;">
+              <strong>${item.stationName}</strong><br>
+              대여 가능: ${item.parkingBikeTotCnt}대<br>
+              전체 거치대: ${item.rackTotCnt}대
+            </div>
+          `;
+
+          const infowindow = new kakao.maps.InfoWindow({ content: info });
+
+          kakao.maps.event.addListener(marker, "click", function () {
+            infowindow.open(map, marker);
+          });
+
+          markers.push(marker);
+        });
+        // F12 누르고 console에서 debugger후 확인가능하지만 보기 쉽게 console.log로 출력
+        console.log("찍힌 마커 개수:", markers.length);
+      }
+    </script>
+  </body>
+</html>
